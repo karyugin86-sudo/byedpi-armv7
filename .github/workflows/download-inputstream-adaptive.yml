@@ -1,0 +1,28 @@
+
+name: Download LibreELEC InputStream Adaptive
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download official LibreELEC repository index
+        run: |
+          curl -fL --retry 3 \
+            https://addons.libreelec.tv/12.2.0/ARMv7/arm/addons.xml.gz \
+            -o addons.xml.gz
+          gunzip -c addons.xml.gz > addons.xml
+
+      - name: Find InputStream Adaptive package
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("addons.xml").getroot()
+          for addon in root.findall("addon"):
+              if addon.get("id") == "inputstream.adaptive":
+                  print("Version:", addon.get("version"))
+                  print("Archive:", f"inputstream.adaptive-{addon.get('version')}.zip")
+          PY
