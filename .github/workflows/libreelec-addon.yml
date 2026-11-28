@@ -1,0 +1,78 @@
+
+name: Download LibreELEC InputStream Adaptive
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download official LibreELEC addon
+        run: |
+          mkdir -p output
+          python3 - <<'PY'
+          import urllib.request
+          import gzip
+          import xml.etree.ElementTree as ET
+          import zipfile
+          import os
+
+          base = "https://addons.libreelec.tv/12.2.0/ARMv7/arm"
+          index_url = base + "/addons.xml.gz"
+
+          print("Downloading official addon index...")
+          req = urllib.request.Request(
+              index_url,
+              headers={"User-Agent": "Mozilla/5.0"}
+          )
+          data = urllib.request.urlopen(req, timeout=120).read()
+          xml_data = gzip.decompress(data)
+
+          with open("output/addons.xml", "wb") as f:
+              f.write(xml_data)
+
+          root = ET.fromstring(xml_data)
+          addon = next(
+              (a for a in root.findall("addon")
+               if a.get("id") == "inputstream.adaptive"),
+              None
+          )
+
+          if addon is None:
+              raise SystemExit("inputstream.adaptive not found")
+
+          version = addon.get("version")
+          print("Official version:", version)
+
+          url = f"{base}/inputstream.adaptive-{version}.zip"
+          print("Downloading:", url)
+
+          req = urllib.request.Request(
+              url,
+              headers={"User-Agent": "Mozilla/5.0"}
+          )
+          try:
+              archive = urllib.request.urlopen(req, timeout=120).read()
+          except Exception as e:
+              print("ZIP DOWNLOAD FAILED:", repr(e))
+              raise
+
+          path = "output/inputstream.adaptive.zip"
+          with open(path, "wb") as f:
+              f.write(archive)
+
+          with zipfile.ZipFile(path) as z:
+              print("ZIP contents:")
+              for name in z.namelist():
+                  print(name)
+
+          print("SUCCESS:", path, len(archive), "bytes")
+          PY
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: libreelec-inputstream-adaptive
+          path: output/
